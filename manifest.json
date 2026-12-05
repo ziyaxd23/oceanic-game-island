@@ -1,0 +1,20 @@
+{
+  "name": "Oceanic 游戏岛",
+  "short_name": "游戏岛",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#e0f4f4",
+  "theme_color": "#5ba4a4",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

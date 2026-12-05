@@ -1,0 +1,2059 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Oceanic · 珍珠岛屿</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#e0f4f4">
+
+    <style id="custom-ui-style">
+        :root {
+            --bg-gradient: linear-gradient(135deg, #e0f4f4 0%, #b2d8d8 100%);
+            --glass-bg: rgba(255, 255, 255, 0.25);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --accent-color: #5ba4a4;
+            --text-main: #2c4a4a;
+            --blur-val: 15px;
+        }
+
+        html, body {
+            width: 100vw; height: 100vh; margin: 0; padding: 0;
+            overflow: hidden; overscroll-behavior: none;
+            position: fixed; background: var(--bg-gradient);
+            user-select: none; -webkit-user-select: none;
+            font-family: -apple-system, sans-serif;
+            color: var(--text-main);
+        }
+
+        #app {
+            width: 100%; height: 100%; display: flex; flex-direction: column;
+            padding-top: env(safe-area-inset-top);
+            position: relative; z-index: 5;
+        }
+
+        /* 侧边菜单 */
+        .side-menu {
+            position: fixed; top: 0; left: 0; width: 290px; height: 100%;
+            background: rgba(255, 255, 255, 0.65); backdrop-filter: blur(25px);
+            z-index: 10000; transform: translateX(-100%); transition: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 20px 0 50px rgba(0,0,0,0.08);
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+        .side-menu.open { transform: translateX(0); }
+        .menu-close-area {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.08); z-index: 9999; display: none;
+        }
+        .menu-close-area.show { display: block; }
+
+        /* 菜单标题区 */
+        .menu-header {
+            padding: calc(env(safe-area-inset-top) + 24px) 22px 18px;
+            font-size: 11px; letter-spacing: 3px; font-weight: 400;
+            opacity: 0.4; text-transform: uppercase; border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+
+        /* 可滚动的菜单主体 */
+        .menu-body { flex: 1; overflow-y: auto; padding: 8px 0 24px; scrollbar-width: none; }
+        .menu-body::-webkit-scrollbar { display: none; }
+
+        /* 菜单区块 — 书本叠高效果 */
+        .menu-section {
+            margin: 4px 12px;
+            border-radius: 16px;
+            background: rgba(255,255,255,0.5);
+            border: 1px solid rgba(255,255,255,0.8);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06);
+            overflow: hidden;
+            transition: box-shadow 0.2s;
+        }
+        .menu-section + .menu-section { margin-top: 6px; }
+
+        /* 区块标题行（点击折叠/展开） */
+        .section-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 16px; cursor: pointer; user-select: none;
+            font-size: 13px; font-weight: 500; letter-spacing: 0.5px;
+            transition: background 0.15s;
+        }
+        .section-header:active { background: rgba(0,0,0,0.03); }
+        .section-header .s-icon { font-size: 15px; margin-right: 8px; opacity: 0.7; }
+        .section-header .s-arrow {
+            font-size: 10px; opacity: 0.3; transition: transform 0.25s;
+            display: inline-block;
+        }
+        .menu-section.open .s-arrow { transform: rotate(90deg); }
+
+        /* 区块内容 */
+        .section-body {
+            max-height: 0; overflow: hidden;
+            transition: max-height 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            border-top: 0px solid rgba(0,0,0,0.05);
+        }
+        .menu-section.open .section-body {
+            max-height: 600px;
+            border-top-width: 1px;
+        }
+        .section-inner { padding: 8px 0 10px; }
+
+        /* 菜单行 */
+        .menu-row {
+            display: flex; align-items: center;
+            padding: 9px 16px; font-size: 13px; cursor: pointer;
+            transition: background 0.15s; gap: 8px;
+        }
+        .menu-row:active { background: rgba(0,0,0,0.04); }
+        .menu-row .row-icon { width: 22px; text-align: center; opacity: 0.6; font-size: 13px; }
+        .menu-row .row-label { flex: 1; }
+        .menu-row .row-badge {
+            font-size: 11px; opacity: 0.35; padding: 2px 7px;
+            background: rgba(0,0,0,0.05); border-radius: 10px;
+        }
+
+        /* 分类列表嵌套项 */
+        .cat-item {
+            display: flex; align-items: center;
+            padding: 7px 16px 7px 40px; font-size: 12.5px; cursor: pointer;
+            transition: background 0.15s; gap: 6px;
+        }
+        .cat-item:active { background: rgba(0,0,0,0.04); }
+        .cat-item.active-cat { color: var(--accent-color); font-weight: 500; }
+        .cat-item .cat-name { flex: 1; }
+
+        /* 侧边分类删除按钮（长按出现） */
+        .cat-side-del {
+            font-size: 11px; color: #e05; opacity: 0; cursor: pointer;
+            padding: 2px 4px; transition: opacity 0.2s; flex-shrink: 0;
+        }
+        .cat-side-del.show { opacity: 0.7; }
+
+        /* 展开分类下的条目 */
+        .sub-item {
+            padding: 5px 16px 5px 56px; font-size: 12px; opacity: 0.55; cursor: pointer;
+        }
+        .sub-item:active { opacity: 0.9; }
+
+        /* 预设行 */
+        .preset-row {
+            display: flex; align-items: center;
+            padding: 8px 16px 8px 20px; font-size: 12.5px; gap: 6px;
+        }
+        .preset-row .preset-name { flex: 1; }
+        .preset-row .preset-edit {
+            cursor: pointer; opacity: 0.4; font-size: 13px; padding: 2px 5px;
+            transition: opacity 0.15s;
+        }
+        .preset-row .preset-edit:hover { opacity: 0.8; }
+        .preset-row .preset-del {
+            cursor: pointer; opacity: 0; font-size: 12px; padding: 2px 5px;
+            transition: opacity 0.15s;
+        }
+        .preset-row:hover .preset-del,
+        .preset-row .preset-del.long-show { opacity: 0.6; }
+        .preset-row .preset-del:hover { opacity: 1 !important; color: #e05; }
+
+        /* CSS代码区 */
+        .code-area-wrap { padding: 6px 14px 10px; }
+        .code-area-wrap textarea {
+            font-size: 11px; font-family: monospace; rows: 5;
+            min-height: 80px; resize: vertical; margin-bottom: 8px;
+            background: rgba(0,0,0,0.03);
+        }
+        .code-actions { display: flex; gap: 7px; }
+        .code-actions button {
+            flex: 1; height: 34px; border-radius: 10px; border: none;
+            font-size: 12px; cursor: pointer; transition: opacity 0.15s;
+        }
+        .code-actions .btn-apply { background: var(--accent-color); color: white; font-weight: 500; }
+        .code-actions .btn-add-preset { background: rgba(0,0,0,0.06); color: inherit; }
+
+        /* 备份行 */
+        .backup-row {
+            display: flex; align-items: center; gap: 8px;
+            padding: 9px 16px; font-size: 12.5px; cursor: pointer;
+            transition: background 0.15s;
+        }
+        .backup-row:active { background: rgba(0,0,0,0.04); }
+        .backup-row .b-icon { font-size: 13px; opacity: 0.6; width: 20px; text-align: center; }
+
+        /* 模型选择行 */
+        .model-row { padding: 0 14px 8px; }
+        .model-select-wrap { display: flex; gap: 6px; align-items: center; }
+        .model-select-wrap select {
+            flex: 1; margin-bottom: 0; font-size: 13px; padding: 10px 12px;
+            border-radius: 14px; border: 1px solid rgba(0,0,0,0.08);
+            background: rgba(255,255,255,0.5); outline: none;
+            -webkit-appearance: none; appearance: none;
+        }
+        .model-fetch-btn {
+            flex-shrink: 0; height: 40px; padding: 0 12px;
+            border-radius: 12px; border: none; font-size: 12px;
+            background: rgba(0,0,0,0.06); cursor: pointer;
+            white-space: nowrap; transition: opacity 0.15s;
+        }
+        .model-fetch-btn:active { opacity: 0.6; }
+        .model-fetch-btn.loading { opacity: 0.5; pointer-events: none; }
+
+        /* 连接测试行 */
+        .conn-test-row {
+            display: flex; align-items: center; gap: 8px;
+            padding: 0 14px 12px;
+        }
+        .conn-indicator {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: rgba(0,0,0,0.15); flex-shrink: 0;
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+        .conn-indicator.green { background: #34c759; box-shadow: 0 0 6px rgba(52,199,89,0.5); }
+        .conn-indicator.red   { background: #ff3b30; box-shadow: 0 0 6px rgba(255,59,48,0.4); }
+        .conn-indicator.testing { background: #ff9500; animation: connPulse 0.8s ease-in-out infinite; }
+        @keyframes connPulse { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+        .conn-test-btn {
+            flex: 1; height: 34px; border-radius: 10px; border: none;
+            background: rgba(0,0,0,0.06); font-size: 12px; cursor: pointer;
+            transition: opacity 0.15s;
+        }
+        .conn-test-btn:active { opacity: 0.6; }
+        .conn-status-text { font-size: 11px; opacity: 0.4; }
+
+        /* 菜单底部版本号 */
+        .menu-footer { padding: 10px 22px 20px; font-size: 10px; opacity: 0.25; text-align: center; letter-spacing: 1px; }
+
+        /* 人设预设行 */
+        .persona-preset-row {
+            display: flex; align-items: center; gap: 6px;
+            padding: 8px 14px 8px 0; font-size: 12.5px; cursor: pointer;
+            border-radius: 10px; margin: 2px 0;
+            transition: background 0.15s;
+        }
+        .persona-preset-row .pp-name { flex: 1; padding-left: 4px; }
+        .persona-preset-row .pp-apply { font-size: 11px; opacity: 0.4; padding: 2px 6px; cursor: pointer; transition: opacity 0.15s; }
+        .persona-preset-row .pp-apply:hover { opacity: 0.8; }
+        .persona-preset-row .pp-del { font-size: 11px; opacity: 0; padding: 2px 6px; cursor: pointer; color: #e05; transition: opacity 0.15s; }
+        .persona-preset-row:hover .pp-del,
+        .persona-preset-row.show-del .pp-del { opacity: 0.6; }
+
+        /* 顶部栏 */
+        .top-nav { display: flex; align-items: center; padding: 10px 20px; justify-content: space-between; }
+        .menu-trigger {
+            width: 44px; height: 44px; border-radius: 12px;
+            background: var(--glass-bg); border: 1px solid var(--glass-border);
+            backdrop-filter: blur(var(--blur-val)); display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+        }
+
+        /* 分类页签 */
+        .category-scroll { display: flex; gap: 10px; overflow-x: auto; padding: 10px 20px; scrollbar-width: none; }
+        .category-tab {
+            padding: 8px 16px; border-radius: 20px; background: var(--glass-bg);
+            border: 1px solid var(--glass-border); white-space: nowrap; font-size: 14px; transition: 0.3s;
+            position: relative; display: flex; align-items: center; gap: 6px;
+        }
+        .category-tab.active { background: var(--accent-color); color: white; border-color: var(--accent-color); }
+        .cat-del-btn {
+            display: none; width: 16px; height: 16px; border-radius: 50%;
+            background: rgba(0,0,0,0.25); color: white; font-size: 9px;
+            align-items: center; justify-content: center; cursor: pointer;
+            line-height: 1; flex-shrink: 0;
+        }
+        .category-tab.deletable .cat-del-btn { display: flex; }
+        /* 长按震动效果 */
+        @keyframes tab-shake {
+            0%,100% { transform: rotate(0deg); }
+            25% { transform: rotate(-2deg); }
+            75% { transform: rotate(2deg); }
+        }
+        .category-tab.deletable { animation: tab-shake 0.4s ease infinite; }
+
+        /* 星星 */
+        .stars-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: hidden; }
+        .star { position: absolute; background: white; border-radius: 50%; filter: blur(0.5px); animation: float-star var(--d) ease-in-out infinite; }
+        @keyframes float-star { 0%, 100% { transform: translate(0, 0); opacity: var(--op); } 50% { transform: translate(var(--x), var(--y)); opacity: 1; } }
+        
+        #scroll-view { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 16px 100px; }
+        .game-grid { display: grid; grid-template-columns: 1fr; gap: 12px; max-width: 500px; margin: 0 auto; }
+        
+        /* 增强的卡片设计 */
+        .game-card {
+            background: var(--glass-bg); backdrop-filter: blur(var(--blur-val));
+            border-radius: 24px; padding: 16px 20px; border: 1px solid var(--glass-border);
+            display: flex; justify-content: space-between; align-items: center;
+            transition: transform 0.2s;
+        }
+        .game-card:active { transform: scale(0.98); }
+        .play-btn { padding: 8px 20px; border-radius: 18px; border: 1px solid var(--accent-color); background: rgba(255,255,255,0.3); font-size: 13px; color: var(--text-main); font-weight: 500; }
+        .edit-icon { font-size: 15px; opacity: 0.4; margin-right: 10px; cursor: pointer; transition: opacity 0.15s; }
+        .edit-icon:hover { opacity: 0.8; }
+
+        /* 弹窗通用 */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.3); backdrop-filter: blur(15px);
+            z-index: 10001; display: none; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            width: 90%; max-width: 450px; background: rgba(255,255,255,0.9);
+            border-radius: 32px; padding: 25px; max-height: 85vh; overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+
+        /* ========== 全屏预览 - 无圆角，但返回按钮恢复圆角 ========== */
+        #previewModal {
+            background: #000; backdrop-filter: none; z-index: 12000;
+        }
+        #previewModal .modal-content {
+            position: relative;
+            width: 100%; height: 100%;
+            background: #fff;
+            overflow: hidden;
+            padding: 0;
+            border-radius: 0 !important;
+            max-width: none;
+            max-height: none;
+        }
+        #previewIframe {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            border: none;
+        }
+        .preview-header {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            padding: 0 16px;
+            padding-top: env(safe-area-inset-top);
+            height: calc(44px + env(safe-area-inset-top));
+            display: flex;
+            align-items: center;
+            background: transparent;
+            border: none;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .preview-back-btn {
+            pointer-events: auto;
+            height: 34px; padding: 0 14px 0 8px;
+            border: none;
+            border-radius: 18px;  /* 恢复圆角 */
+            background: rgba(255,255,255,0.35);
+            backdrop-filter: blur(10px);
+            color: #333; font-size: 18px; cursor: pointer;
+            display: flex; align-items: center; gap: 4px;
+            font-family: -apple-system, sans-serif; font-size: 14px;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+        .preview-back-btn:active { background: rgba(255,255,255,0.6); }
+
+        input, select, textarea {
+            width: 100%; box-sizing: border-box; padding: 12px 15px; margin-bottom: 12px;
+            border-radius: 14px; border: 1px solid rgba(0,0,0,0.08); background: rgba(255,255,255,0.5);
+            outline: none; font-size: 14px;
+        }
+        .btn-group { display: flex; gap: 10px; margin-top: 10px; }
+        .primary-btn { flex: 1; background: var(--accent-color); color: white; border: none; height: 48px; border-radius: 24px; font-weight: 600; cursor: pointer; }
+        .secondary-btn { flex: 1; background: #f0f0f0; border: none; height: 48px; border-radius: 24px; cursor: pointer; }
+
+        /* ====== 右上角 + 展开菜单 ====== */
+        .add-menu-wrap { position: relative; }
+        .add-popup {
+            position: absolute; top: 54px; right: 0;
+            background: rgba(255,255,255,0.92); backdrop-filter: blur(20px);
+            border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+            border: 1px solid rgba(255,255,255,0.8);
+            overflow: hidden; min-width: 140px;
+            transform: scale(0.85) translateY(-10px); opacity: 0;
+            pointer-events: none;
+            transition: transform 0.2s cubic-bezier(0.16,1,0.3,1), opacity 0.2s;
+            z-index: 200;
+        }
+        .add-popup.show { transform: scale(1) translateY(0); opacity: 1; pointer-events: all; }
+        .add-popup-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 13px 18px; font-size: 14px; cursor: pointer;
+            transition: background 0.15s;
+        }
+        .add-popup-item:active { background: rgba(0,0,0,0.05); }
+        .add-popup-item + .add-popup-item { border-top: 1px solid rgba(0,0,0,0.05); }
+
+        /* ====== iOS风格底部动作菜单 ====== */
+        .action-sheet-bg {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.25);
+            backdrop-filter: blur(4px); z-index: 20000;
+            opacity: 0; pointer-events: none; transition: opacity 0.25s;
+        }
+        .action-sheet-bg.show { opacity: 1; pointer-events: all; }
+        .action-sheet {
+            position: fixed; bottom: 0; left: 50%; transform: translateX(-50%) translateY(100%);
+            width: 100%; max-width: 500px;
+            padding: 0 8px calc(env(safe-area-inset-bottom) + 8px);
+            transition: transform 0.35s cubic-bezier(0.16,1,0.3,1);
+            z-index: 20001;
+        }
+        .action-sheet-bg.show .action-sheet { transform: translateX(-50%) translateY(0); }
+        .action-sheet-group {
+            background: rgba(255,255,255,0.95); backdrop-filter: blur(30px);
+            border-radius: 18px; overflow: hidden;
+            box-shadow: 0 -2px 20px rgba(0,0,0,0.08);
+            margin-bottom: 8px;
+        }
+        .action-sheet-item {
+            display: flex; align-items: center; justify-content: center;
+            padding: 17px; font-size: 16px; cursor: pointer;
+            transition: background 0.15s; gap: 8px;
+        }
+        .action-sheet-item:active { background: rgba(0,0,0,0.06); }
+        .action-sheet-item + .action-sheet-item { border-top: 1px solid rgba(0,0,0,0.06); }
+        .action-sheet-item.danger { color: #ff3b30; }
+        .action-sheet-cancel {
+            background: rgba(255,255,255,0.95); backdrop-filter: blur(30px);
+            border-radius: 18px; padding: 17px; text-align: center;
+            font-size: 16px; font-weight: 600; cursor: pointer;
+            box-shadow: 0 -2px 20px rgba(0,0,0,0.06);
+        }
+        .action-sheet-cancel:active { background: rgba(0,0,0,0.05); }
+
+        /* ====== 聊天界面 ====== */
+        #chatView {
+            position: fixed; inset: 0; z-index: 15000;
+            display: flex; flex-direction: column;
+            background: var(--bg-gradient);
+            transform: translateX(100%);
+            transition: transform 0.4s cubic-bezier(0.16,1,0.3,1);
+        }
+        #chatView.open { transform: translateX(0); }
+
+        .chat-topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+            background: rgba(255,255,255,0.3); backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255,255,255,0.4);
+            flex-shrink: 0;
+        }
+        .chat-back-btn {
+            width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+            border-radius: 12px; background: var(--glass-bg); border: 1px solid var(--glass-border);
+            cursor: pointer; font-size: 18px;
+        }
+        .chat-title { font-size: 15px; font-weight: 500; letter-spacing: 0.5px; }
+        .chat-history-btn {
+            width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+            border-radius: 12px; background: var(--glass-bg); border: 1px solid var(--glass-border);
+            cursor: pointer; font-size: 15px;
+        }
+
+        /* 对话记录抽屉 */
+        .history-drawer-overlay {
+            position: absolute; inset: 0; z-index: 9;
+            display: none;
+        }
+        .history-drawer-overlay.show { display: block; }
+        .history-drawer {
+            position: absolute; top: 0; right: 0; width: 260px; height: 100%;
+            background: rgba(255,255,255,0.88); backdrop-filter: blur(25px);
+            border-left: 1px solid rgba(255,255,255,0.5);
+            z-index: 10; transform: translateX(100%);
+            transition: transform 0.3s cubic-bezier(0.16,1,0.3,1);
+            display: flex; flex-direction: column;
+        }
+        .history-drawer.open { transform: translateX(0); }
+        .history-drawer-head {
+            padding: 20px 16px 12px; font-size: 12px; opacity: 0.4; letter-spacing: 2px;
+            border-bottom: 1px solid rgba(0,0,0,0.06); flex-shrink: 0;
+        }
+        .history-list { flex: 1; overflow-y: auto; padding: 8px 0; scrollbar-width: none; }
+        .history-item {
+            padding: 10px 16px; font-size: 13px; cursor: pointer;
+            border-radius: 10px; margin: 2px 8px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            opacity: 0.7; transition: background 0.15s, opacity 0.15s;
+        }
+        .history-item:hover { background: rgba(0,0,0,0.04); opacity: 1; }
+        .history-item.active-session { background: rgba(var(--accent-color), 0.1); opacity: 1; font-weight: 500; }
+        .history-clear-btn {
+            margin: 8px 12px 16px; padding: 10px; text-align: center;
+            font-size: 12px; color: #ff3b30; cursor: pointer; border-radius: 10px;
+            background: rgba(255,59,48,0.06); flex-shrink: 0;
+        }
+
+        /* 消息区 */
+        .chat-messages {
+            flex: 1; overflow-y: auto; padding: 16px; 
+            -webkit-overflow-scrolling: touch; scrollbar-width: none;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .chat-messages::-webkit-scrollbar { display: none; }
+
+        /* 上下文卡片提示 */
+        .chat-context-card {
+            background: rgba(255,255,255,0.3); border: 1px solid rgba(255,255,255,0.5);
+            border-radius: 14px; padding: 10px 14px; font-size: 12px;
+            opacity: 0.7; display: flex; align-items: center; gap: 8px;
+            margin-bottom: 4px; align-self: center; max-width: 90%;
+        }
+
+        /* 消息气泡 - 增加可长按提示 */
+        .msg-row {
+            display: flex; gap: 8px; align-items: flex-end;
+            cursor: default;  /* 允许长按 */
+            transition: background 0.1s;
+            border-radius: 8px;
+            padding: 2px 0;
+        }
+        .msg-row:active {
+            background: rgba(0,0,0,0.02);
+        }
+        .msg-row.user { flex-direction: row-reverse; }
+        .msg-avatar {
+            width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; font-size: 14px;
+            background: rgba(255,255,255,0.4); border: 1px solid rgba(255,255,255,0.6);
+            align-self: flex-start; margin-top: 2px;
+        }
+        .msg-bubble {
+            max-width: 82%; padding: 10px 14px; border-radius: 18px;
+            font-size: 14px; line-height: 1.6; word-break: break-word;
+            overflow-wrap: break-word;
+            white-space: pre-wrap;
+        }
+        .msg-row.ai .msg-bubble {
+            background: rgba(255,255,255,0.7); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.8);
+            border-bottom-left-radius: 6px; max-width: 88%;
+        }
+        .msg-row.user .msg-bubble {
+            background: var(--accent-color); color: white;
+            border-bottom-right-radius: 6px;
+        }
+        /* AI气泡内 markdown 样式增强 */
+        .msg-bubble h1,.msg-bubble h2,.msg-bubble h3 {
+            font-size: 14px; font-weight: 600; margin: 8px 0 4px;
+        }
+        .msg-bubble h1 { font-size: 15px; }
+        .msg-bubble p { margin: 0 0 6px; }
+        .msg-bubble p:last-child { margin-bottom: 0; }
+        .msg-bubble ul,.msg-bubble ol { padding-left: 18px; margin: 4px 0 6px; }
+        .msg-bubble li { margin-bottom: 3px; }
+        .msg-bubble code {
+            background: rgba(0,0,0,0.07); border-radius: 4px;
+            padding: 1px 5px; font-size: 12px; font-family: monospace;
+        }
+        .msg-bubble pre {
+            background: rgba(0,0,0,0.06); border-radius: 10px;
+            padding: 0;  /* 让内部容器处理 */
+            overflow: hidden; 
+            margin: 6px 0;
+            position: relative;
+        }
+        .msg-bubble pre code {
+            background: none; padding: 0;
+            display: block;
+            overflow-x: auto;
+            padding: 10px 12px;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+        /* 代码块复制按钮 */
+        .code-copy-btn {
+            position: absolute;
+            top: 5px; right: 5px;
+            background: rgba(0,0,0,0.3);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 4px 8px;
+            font-size: 10px;
+            cursor: pointer;
+            opacity: 0.5;
+            transition: opacity 0.2s;
+            z-index: 5;
+        }
+        .code-copy-btn:hover { opacity: 1; }
+        .msg-bubble pre:hover .code-copy-btn { opacity: 0.8; }
+
+        .msg-bubble strong { font-weight: 600; }
+        .msg-bubble em { font-style: italic; }
+        .msg-bubble hr { border: none; border-top: 1px solid rgba(0,0,0,0.1); margin: 8px 0; }
+        .msg-typing { display: flex; gap: 4px; padding: 12px 16px; align-items: center; }
+        .msg-typing span {
+            width: 6px; height: 6px; background: var(--accent-color); border-radius: 50%;
+            animation: typingDot 1.2s ease-in-out infinite;
+        }
+        .msg-typing span:nth-child(2) { animation-delay: 0.2s; }
+        .msg-typing span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typingDot { 0%,60%,100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+        /* 底部输入栏 */
+        .chat-input-bar {
+            display: flex; align-items: flex-end; gap: 8px;
+            padding: 10px 12px calc(env(safe-area-inset-bottom) + 10px);
+            background: rgba(255,255,255,0.3); backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(255,255,255,0.4);
+            flex-shrink: 0; position: relative;
+        }
+        .chat-plus-btn {
+            width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%;
+            background: var(--glass-bg); border: 1px solid var(--glass-border);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 20px; color: var(--accent-color);
+            transition: transform 0.2s; align-self: flex-end;
+        }
+        .chat-plus-btn.rotated { transform: rotate(45deg); }
+        .chat-input-wrap { flex: 1; position: relative; }
+        .chat-input {
+            width: 100%; box-sizing: border-box;
+            padding: 10px 14px; border-radius: 22px;
+            border: 1px solid rgba(255,255,255,0.6);
+            background: rgba(255,255,255,0.6); backdrop-filter: blur(10px);
+            font-size: 14px; outline: none; resize: none;
+            max-height: 120px; overflow-y: auto;
+            line-height: 1.4; margin-bottom: 0;
+            font-family: inherit; color: var(--text-main);
+        }
+        .chat-send-btn {
+            width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%;
+            border: none; cursor: pointer; font-size: 18px;
+            display: flex; align-items: center; justify-content: center;
+            transition: transform 0.15s, background 0.2s;
+            align-self: flex-end;
+        }
+        .chat-send-btn.ai-mode {
+            background: var(--glass-bg); border: 1px solid var(--glass-border);
+        }
+        .chat-send-btn.user-mode {
+            background: var(--accent-color); color: white;
+            box-shadow: 0 3px 10px rgba(91,164,164,0.4);
+        }
+        .chat-send-btn:active { transform: scale(0.9); }
+
+        /* + 弹出圆形按钮 */
+        .chat-plus-popup {
+            position: absolute; bottom: 100%; left: 0;
+            display: flex; gap: 12px; padding: 10px 0 4px;
+            transform: translateY(10px) scale(0.9); opacity: 0;
+            pointer-events: none;
+            transition: transform 0.2s cubic-bezier(0.16,1,0.3,1), opacity 0.2s;
+        }
+        .chat-plus-popup.show { transform: translateY(0) scale(1); opacity: 1; pointer-events: all; }
+        .plus-circle-btn {
+            display: flex; flex-direction: column; align-items: center; gap: 5px;
+            cursor: pointer;
+        }
+        .plus-circle-icon {
+            width: 46px; height: 46px; border-radius: 50%;
+            background: rgba(255,255,255,0.85); backdrop-filter: blur(15px);
+            border: 1px solid rgba(255,255,255,0.8);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            display: flex; align-items: center; justify-content: center; font-size: 18px;
+        }
+        .plus-circle-icon:active { transform: scale(0.92); }
+        .plus-circle-label { font-size: 10px; opacity: 0.5; white-space: nowrap; }
+
+        /* 卡片选择弹窗 */
+        .card-picker-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.3); backdrop-filter: blur(8px);
+            z-index: 25000; display: none; justify-content: flex-end; flex-direction: column;
+        }
+        .card-picker-sheet {
+            background: rgba(248,248,248,0.98); border-radius: 24px 24px 0 0;
+            padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px);
+            max-height: 60vh; display: flex; flex-direction: column;
+        }
+        .card-picker-title {
+            font-size: 13px; opacity: 0.4; letter-spacing: 1px;
+            text-align: center; margin-bottom: 12px; flex-shrink: 0;
+        }
+        .card-picker-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+        .card-picker-item {
+            padding: 12px 16px; border-radius: 14px;
+            background: rgba(0,0,0,0.04); cursor: pointer;
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 14px; transition: background 0.15s;
+        }
+        .card-picker-item:active { background: rgba(0,0,0,0.08); }
+    </style>
+    <style id="user-injected-css"></style>
+</head>
+<body>
+
+    <div class="stars-container" id="starsLayer"></div>
+    <div class="menu-close-area" id="menuOverlay"></div>
+
+    <nav class="side-menu" id="sideMenu">
+        <div class="menu-header">控制面板</div>
+        <div class="menu-body">
+
+            <!-- 分类区块 -->
+            <div class="menu-section" id="sec-cats">
+                <div class="section-header" onclick="toggleSection('sec-cats')">
+                    <span><span class="s-icon">📁</span>分类</span>
+                    <span class="s-arrow">▶</span>
+                </div>
+                <div class="section-body">
+                    <div class="section-inner">
+                        <div class="menu-row" onclick="addCatInline()">
+                            <span class="row-icon">⊕</span>
+                            <span class="row-label">增加分类</span>
+                        </div>
+                        <div id="sideMenuCatList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 自定义美化区块 -->
+            <div class="menu-section" id="sec-ui">
+                <div class="section-header" onclick="toggleSection('sec-ui')">
+                    <span><span class="s-icon">🎨</span>自定义美化</span>
+                    <span class="s-arrow">▶</span>
+                </div>
+                <div class="section-body">
+                    <div class="section-inner">
+                        <!-- 预设子区 -->
+                        <div style="padding: 4px 16px 6px; font-size: 11px; opacity: 0.35; letter-spacing: 1px;">预设</div>
+                        <div id="presetList"></div>
+                        <!-- 代码区 -->
+                        <div style="padding: 4px 16px 6px; font-size: 11px; opacity: 0.35; letter-spacing: 1px; margin-top: 4px;">代码</div>
+                        <div class="code-area-wrap">
+                            <textarea id="customCssInput" placeholder="在此输入 CSS 代码..."></textarea>
+                            <div class="code-actions">
+                                <button class="btn-add-preset" onclick="saveAsPreset()">增加预设</button>
+                                <button class="btn-apply" onclick="applyUI()">应用</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI配置区块 -->
+            <div class="menu-section" id="sec-ai">
+                <div class="section-header" onclick="toggleSection('sec-ai')">
+                    <span><span class="s-icon">⚙️</span>AI 配置</span>
+                    <span class="s-arrow">▶</span>
+                </div>
+                <div class="section-body">
+                    <div class="section-inner">
+                        <!-- 配置预设 -->
+                        <div style="padding: 4px 16px 6px; font-size: 11px; opacity: 0.35; letter-spacing: 1px;">配置预设</div>
+                        <div id="apiPresetList"></div>
+                        <div class="menu-row" onclick="saveApiPreset()">
+                            <span class="row-icon">⊕</span>
+                            <span class="row-label" style="font-size:12.5px;">保存当前为预设</span>
+                        </div>
+                        <div style="margin: 4px 14px; height: 1px; background: rgba(0,0,0,0.05);"></div>
+                        <!-- 接口 -->
+                        <div style="padding: 6px 16px 6px; font-size: 11px; opacity: 0.35; letter-spacing: 1px;">接口</div>
+                        <div style="padding: 0 14px 8px;">
+                            <input type="password" id="cfgApiKey" placeholder="API Key" style="margin-bottom:8px;" oninput="saveApiConfig()">
+                            <input type="text" id="cfgBaseUrl" placeholder="Base URL（留空默认 Anthropic）" style="margin-bottom:8px;" oninput="saveApiConfig()">
+                        </div>
+                        <!-- 模型 -->
+                        <div style="padding: 2px 16px 6px; font-size: 11px; opacity: 0.35; letter-spacing: 1px;">模型</div>
+                        <div class="model-row">
+                            <div class="model-select-wrap">
+                                <select id="cfgModelSelect" onchange="saveApiConfig()">
+                                    <option value="">-- 先拉取模型列表 --</option>
+                                </select>
+                                <button class="model-fetch-btn" id="fetchModelsBtn" onclick="fetchModels()">拉取</button>
+                            </div>
+                        </div>
+                        <!-- 连接测试 -->
+                        <div class="conn-test-row">
+                            <div class="conn-indicator" id="connIndicator"></div>
+                            <button class="conn-test-btn" onclick="testConnection()">测试连接</button>
+                            <span class="conn-status-text" id="connStatusText"></span>
+                        </div>
+                        <!-- 系统提示词 -->
+                        <div style="padding: 2px 16px 4px; font-size: 11px; opacity: 0.35; letter-spacing: 1px;">系统提示词</div>
+                        <div style="padding: 0 14px 8px; font-size: 11px; opacity: 0.4; line-height: 1.6;">内置最高优先：无情绪色彩的工具型助手</div>
+                        <!-- 自定义人设 -->
+                        <div style="padding: 2px 16px 6px; font-size: 11px; opacity: 0.35; letter-spacing: 1px;">自定义人设</div>
+                        <div style="padding: 0 14px 8px;">
+                            <textarea id="cfgPersona" placeholder="描述老婆的性格、说话方式…" rows="3" style="margin-bottom:0; resize:vertical;" oninput="saveApiConfig()"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- 备份区块 -->
+            <div class="menu-section" id="sec-backup">
+                <div class="section-header" onclick="toggleSection('sec-backup')">
+                    <span><span class="s-icon">💾</span>备份</span>
+                    <span class="s-arrow">▶</span>
+                </div>
+                <div class="section-body">
+                    <div class="section-inner">
+                        <div class="backup-row" onclick="exportBackup()">
+                            <span class="b-icon">📤</span>
+                            <span>导出备份（所有备份）</span>
+                        </div>
+                        <div class="backup-row" onclick="importBackup()">
+                            <span class="b-icon">📥</span>
+                            <span>导入备份</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        <div class="menu-footer">OCEANIC v7.0 · 铜铜专属版</div>
+    </nav>
+
+    <div id="app">
+        <div class="top-nav">
+            <button class="menu-trigger" id="menuBtn">☰</button>
+            <h2 style="font-weight: 300; font-size: 1.2rem; letter-spacing: 2px;">Oceanic</h2>
+            <div class="add-menu-wrap">
+                <button class="menu-trigger" id="addGameBtn" style="font-size: 22px;">+</button>
+                <div class="add-popup" id="addPopup">
+                    <div class="add-popup-item" onclick="openChat(null); closeAddPopup();">
+                        <span>💬</span><span>鞭策老婆</span>
+                    </div>
+                    <div class="add-popup-item" onclick="openAddModal(); closeAddPopup();">
+                        <span>📥</span><span>导入记忆</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="category-scroll" id="catBar"></div>
+
+        <div id="scroll-view">
+            <div id="gameGrid" class="game-grid"></div>
+        </div>
+    </div>
+
+    <!-- 聊天界面 -->
+    <div id="chatView">
+        <div class="chat-topbar">
+            <div class="chat-back-btn" onclick="closeChat()">‹</div>
+            <div class="chat-title">鞭策老婆 ✦</div>
+            <div class="chat-history-btn" onclick="toggleHistoryDrawer()" title="对话记录">☰</div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages"></div>
+
+        <div class="chat-input-bar">
+            <div class="chat-plus-popup" id="chatPlusPopup">
+                <div class="plus-circle-btn" onclick="triggerFileUpload()">
+                    <div class="plus-circle-icon">📎</div>
+                    <span class="plus-circle-label">导入文件</span>
+                </div>
+                <div class="plus-circle-btn" onclick="openCardPicker()">
+                    <div class="plus-circle-icon">🗂</div>
+                    <span class="plus-circle-label">选择卡片</span>
+                </div>
+            </div>
+            <div class="chat-plus-btn" id="chatPlusBtn" onclick="toggleChatPlus()">+</div>
+            <div class="chat-input-wrap">
+                <textarea class="chat-input" id="chatInput" placeholder="说点什么…" rows="1"
+                    oninput="onChatInput(this)" onkeydown="onChatKeydown(event)"></textarea>
+            </div>
+            <div class="chat-send-btn ai-mode" id="chatSendBtn" onclick="onSendBtnClick()">✦</div>
+        </div>
+
+        <!-- 对话记录遮罩（点击收起） -->
+        <div class="history-drawer-overlay" id="historyOverlay" onclick="toggleHistoryDrawer()"></div>
+        <!-- 对话记录抽屉 -->
+        <div class="history-drawer" id="historyDrawer">
+            <div class="history-drawer-head">对话记录</div>
+            <div class="history-list" id="historyList"></div>
+            <div class="history-clear-btn" onclick="clearCurrentSession()">清空当前对话</div>
+        </div>
+    </div>
+
+    <!-- iOS风格底部动作菜单 -->
+    <div class="action-sheet-bg" id="actionSheetBg" onclick="closeActionSheet()">
+        <div class="action-sheet" id="actionSheet" onclick="event.stopPropagation()">
+            <div class="action-sheet-group" id="actionSheetGroup"></div>
+            <div class="action-sheet-cancel" onclick="closeActionSheet()">取消</div>
+        </div>
+    </div>
+
+    <!-- 卡片选择器 -->
+    <div class="card-picker-overlay" id="cardPickerOverlay" onclick="closeCardPicker()">
+        <div class="card-picker-sheet" onclick="event.stopPropagation()">
+            <div class="card-picker-title">选择卡片作为背景</div>
+            <div class="card-picker-list" id="cardPickerList"></div>
+        </div>
+    </div>
+
+    <!-- 隐藏文件上传 -->
+    <input type="file" id="chatFileInput" accept=".html,.txt,.md" style="display:none">
+
+    <div class="modal-overlay" id="addModal">
+        <div class="modal-content">
+            <h3 id="modalTitle" style="text-align: center; margin-top: 0;">投放记忆</h3>
+            <div id="dropZone" style="border: 2px dashed var(--accent-color); padding: 15px; text-align: center; border-radius: 15px; margin-bottom: 15px; font-size: 13px; color: var(--accent-color); cursor: pointer;">
+                点击导入 HTML 文件
+            </div>
+            <input type="text" id="gameNameInput" placeholder="给这个记忆起个名字">
+            <select id="gameCatSelect"></select>
+            <textarea id="gameHtmlInput" placeholder="在这里粘贴 HTML 代码..." rows="8"></textarea>
+            <div class="btn-group">
+                <button class="secondary-btn" onclick="closeModals()">取消</button>
+                <button id="saveGameBtn" class="primary-btn">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="previewModal" style="align-items:stretch; justify-content:stretch;">
+        <div class="modal-content">
+            <div class="preview-header">
+                <button class="preview-back-btn" onclick="closePreview()">‹ 返回</button>
+            </div>
+            <iframe id="previewIframe" allowfullscreen></iframe>
+        </div>
+    </div>
+
+
+
+    <script>
+        (function() {
+            let data = JSON.parse(localStorage.getItem('ocean_v6') || '{"games":[], "cats":["全部","默认"], "currentCat":"全部", "customUI":""}');
+            let editTargetId = null; // 用于追踪正在编辑的记忆
+
+            const grid = document.getElementById('gameGrid');
+            const catBar = document.getElementById('catBar');
+            const menu = document.getElementById('sideMenu');
+            const menuOverlay = document.getElementById('menuOverlay');
+            const userCss = document.getElementById('user-injected-css');
+
+            function init() {
+                if(!data.presets) data.presets = [];
+
+                // 内置预设：默认蓝绿
+                const DEFAULT_NAME = '默认';
+                if(!data.presets.find(p => p.name === DEFAULT_NAME)) {
+                    data.presets.unshift({
+                        name: DEFAULT_NAME,
+                        css: `/* ✦ 默认 · 海洋蓝绿 ✦ */
+:root {
+    --bg-gradient: linear-gradient(135deg, #e0f4f4 0%, #b2d8d8 100%);
+    --glass-bg: rgba(255, 255, 255, 0.25);
+    --glass-border: rgba(255, 255, 255, 0.4);
+    --accent-color: #5ba4a4;
+    --text-main: #2c4a4a;
+    --blur-val: 15px;
+}
+html, body { font-family: -apple-system, sans-serif !important; }
+h2 { color: var(--text-main) !important; font-weight: 300 !important; }
+.game-card { background: var(--glass-bg) !important; border-color: var(--glass-border) !important; }
+.category-tab { background: var(--glass-bg) !important; border-color: var(--glass-border) !important; color: var(--text-main) !important; }
+.category-tab.active { background: var(--accent-color) !important; border-color: var(--accent-color) !important; color: white !important; }
+.play-btn { border-color: var(--accent-color) !important; background: rgba(255,255,255,0.3) !important; color: var(--text-main) !important; }
+.edit-icon { color: var(--text-main) !important; }
+.modal-content { background: rgba(255,255,255,0.9) !important; border: none !important; box-shadow: 0 20px 40px rgba(0,0,0,0.1) !important; }
+.side-menu { background: rgba(255,255,255,0.65) !important; }
+.menu-section { background: rgba(255,255,255,0.5) !important; border-color: rgba(255,255,255,0.8) !important; }
+.section-header { color: var(--text-main) !important; }`
+                    });
+                }
+
+                // 内置预设：羊皮纸金烛风（含花瓣雨）
+                const PARCHMENT_NAME = '羊皮纸 · 金烛风';
+                // 先删旧版本再重新注入（确保花瓣雨版本更新）
+                data.presets = data.presets.filter(p => p.name !== PARCHMENT_NAME);
+                data.presets.push({
+                    name: PARCHMENT_NAME,
+                    css: `/* ✦ 羊皮纸 · 金烛风 — by Claude ✦ */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;700&display=swap');
+
+:root {
+    --bg-gradient: radial-gradient(ellipse at 20% 20%, #f5e8c8 0%, #ede0c4 40%, #d9c9a8 100%);
+    --glass-bg: rgba(245, 237, 210, 0.45);
+    --glass-border: rgba(200, 149, 74, 0.3);
+    --accent-color: #b8762a;
+    --text-main: #2a1a08;
+    --blur-val: 12px;
+}
+html, body { font-family: 'Noto Serif SC', serif !important; }
+
+/* 羊皮纸纹理 */
+body::after {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+    opacity: 0.5;
+}
+
+.menu-trigger { background: rgba(200,149,74,0.15) !important; border-color: rgba(200,149,74,0.4) !important; color: #8a5a1a !important; }
+.category-tab { background: rgba(240,220,170,0.4) !important; border-color: rgba(180,130,60,0.3) !important; color: #5a3a10 !important; font-family: 'Noto Serif SC',serif !important; }
+.category-tab.active { background: linear-gradient(135deg,#c8954a,#a06820) !important; border-color: #c8954a !important; color: #fff8ee !important; box-shadow: 0 3px 12px rgba(180,120,40,0.35); }
+.game-card { background: rgba(245,235,205,0.5) !important; border-color: rgba(200,149,74,0.25) !important; position: relative; }
+.game-card::before { content:''; position:absolute; top:8px; left:8px; width:12px; height:12px; border-top:1px solid rgba(200,149,74,0.5); border-left:1px solid rgba(200,149,74,0.5); }
+.game-card::after { content:''; position:absolute; bottom:8px; right:8px; width:12px; height:12px; border-bottom:1px solid rgba(200,149,74,0.5); border-right:1px solid rgba(200,149,74,0.5); }
+.play-btn { border-color: rgba(180,120,50,0.5) !important; background: rgba(200,149,74,0.12) !important; color: #7a4a10 !important; font-family:'Noto Serif SC',serif !important; }
+.edit-icon { color: #c8954a !important; }
+.modal-content { background: rgba(248,240,218,0.95) !important; border: 1px solid rgba(200,149,74,0.3) !important; box-shadow: 0 20px 60px rgba(100,60,10,0.2) !important; }
+.side-menu { background: rgba(248,238,210,0.85) !important; }
+.menu-section { background: rgba(255,248,228,0.7) !important; border-color: rgba(200,149,74,0.2) !important; }
+.section-header { color: #5a3810 !important; }
+h2 { color: #7a4a18 !important; letter-spacing: 0.15em; font-weight: 300 !important; }
+
+/* 花瓣雨动画 */
+@keyframes petalFall {
+    0%   { transform: translateY(-60px) rotate(0deg) translateX(0); opacity: 0; }
+    8%   { opacity: 0.75; }
+    88%  { opacity: 0.55; }
+    100% { transform: translateY(110vh) rotate(720deg) translateX(var(--sway)); opacity: 0; }
+}
+.parchment-petal {
+    position: fixed; pointer-events: none; z-index: 3;
+    animation: petalFall var(--dur) linear infinite;
+    animation-delay: var(--delay);
+    font-size: var(--size);
+    left: var(--left);
+    top: -60px;
+    opacity: 0;
+}`
+                });
+
+                localStorage.setItem('ocean_v6', JSON.stringify(data));
+                renderCats();
+                renderGames();
+                if(data.customUI) userCss.innerHTML = data.customUI;
+                createStars(50);
+                // 如果当前应用了羊皮纸预设，启动花瓣雨
+                if(data.customUI && data.customUI.includes('parchment-petal')) {
+                    startPetalRain();
+                }
+            }
+
+            // 花瓣雨
+            let petalInterval = null;
+            function startPetalRain() {
+                if(petalInterval) return;
+                const PETALS = ['✿','❀','✾','꽃','花','🌸'];
+                function spawnPetal() {
+                    const el = document.createElement('div');
+                    el.className = 'parchment-petal';
+                    const size = (10 + Math.random() * 13) + 'px';
+                    const dur = (6 + Math.random() * 8) + 's';
+                    const delay = (Math.random() * -14) + 's';
+                    const left = (Math.random() * 100) + 'vw';
+                    const sway = ((Math.random() * 80) - 40) + 'px';
+                    el.textContent = PETALS[Math.floor(Math.random() * PETALS.length)];
+                    el.style.cssText = `--dur:${dur};--delay:${delay};--size:${size};--left:${left};--sway:${sway};color:hsl(${25+Math.random()*35},55%,${52+Math.random()*18}%)`;
+                    document.body.appendChild(el);
+                    // 花瓣飘完后移除
+                    setTimeout(() => el.remove(), (parseFloat(dur) + Math.abs(parseFloat(delay))) * 1000 + 500);
+                }
+                for(let i = 0; i < 12; i++) spawnPetal();
+                petalInterval = setInterval(spawnPetal, 700);
+            }
+            function stopPetalRain() {
+                clearInterval(petalInterval); petalInterval = null;
+                document.querySelectorAll('.parchment-petal').forEach(el => el.remove());
+            }
+
+            function save() {
+                localStorage.setItem('ocean_v6', JSON.stringify(data));
+                renderGames();
+                renderCats();
+            }
+
+            // --- 菜单控制 ---
+            document.getElementById('menuBtn').onclick = () => { menu.classList.add('open'); menuOverlay.classList.add('show'); renderSideMenu(); };
+            menuOverlay.onclick = () => { menu.classList.remove('open'); menuOverlay.classList.remove('show'); };
+
+            // --- 折叠区块 ---
+            window.toggleSection = (id) => {
+                document.getElementById(id).classList.toggle('open');
+            };
+
+            // --- 侧边菜单整体渲染 ---
+            function renderSideMenu() {
+                renderSideCats();
+                renderPresets();
+                loadApiConfigUI();
+                document.getElementById('customCssInput').value = data.customUI || '';
+            }
+
+            // --- API 配置 ---
+            let apiCfg = JSON.parse(localStorage.getItem('ocean_api') || '{"apiKey":"","baseUrl":"","model":"","persona":"","apiPresets":[]}');
+
+            function getApiBase() {
+                return (apiCfg.baseUrl || 'https://api.anthropic.com').replace(/\/$/, '');
+            }
+            function isAnthropicBase(base) {
+                return (base || getApiBase()).includes('anthropic.com');
+            }
+
+            function saveApiConfig() {
+                apiCfg.apiKey  = document.getElementById('cfgApiKey').value;
+                apiCfg.baseUrl = document.getElementById('cfgBaseUrl').value;
+                apiCfg.model   = document.getElementById('cfgModelSelect').value;
+                apiCfg.persona = document.getElementById('cfgPersona').value;
+                localStorage.setItem('ocean_api', JSON.stringify(apiCfg));
+            }
+            window.saveApiConfig = saveApiConfig;
+
+            function loadApiConfigUI() {
+                document.getElementById('cfgApiKey').value  = apiCfg.apiKey  || '';
+                document.getElementById('cfgBaseUrl').value = apiCfg.baseUrl || '';
+                document.getElementById('cfgPersona').value = apiCfg.persona || '';
+                const sel = document.getElementById('cfgModelSelect');
+                if(apiCfg.model) {
+                    let found = Array.from(sel.options).find(o => o.value === apiCfg.model);
+                    if(!found) {
+                        const opt = document.createElement('option');
+                        opt.value = apiCfg.model; opt.textContent = apiCfg.model;
+                        sel.appendChild(opt);
+                    }
+                    sel.value = apiCfg.model;
+                }
+                renderApiPresets();
+                setConnIndicator('idle', '');
+            }
+
+            // 拉取模型列表
+            window.fetchModels = async () => {
+                const key  = document.getElementById('cfgApiKey').value.trim();
+                const base = (document.getElementById('cfgBaseUrl').value.trim() || 'https://api.anthropic.com').replace(/\/$/, '');
+                if(!key) { alert('请先填写 API Key'); return; }
+                const btn = document.getElementById('fetchModelsBtn');
+                btn.classList.add('loading'); btn.textContent = '拉取中…';
+                setConnIndicator('testing', '');
+                try {
+                    const headers = { 'Content-Type': 'application/json' };
+                    if(isAnthropicBase(base)) {
+                        headers['x-api-key'] = key;
+                        headers['anthropic-version'] = '2023-06-01';
+                        headers['anthropic-dangerous-direct-browser-access'] = 'true';
+                    } else {
+                        headers['Authorization'] = `Bearer ${key}`;
+                    }
+                    const resp = await fetch(`${base}/v1/models`, { headers });
+                    const d = await resp.json();
+                    const models = (d.data || d.models || []).map(m => typeof m === 'string' ? m : (m.id || m.name)).filter(Boolean);
+                    if(models.length === 0) throw new Error('未获取到模型列表');
+                    const sel = document.getElementById('cfgModelSelect');
+                    sel.innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join('');
+                    if(apiCfg.model && models.includes(apiCfg.model)) sel.value = apiCfg.model;
+                    else sel.selectedIndex = 0;
+                    saveApiConfig();
+                    setConnIndicator('green', `${models.length} 个模型`);
+                } catch(e) {
+                    setConnIndicator('red', '拉取失败');
+                } finally {
+                    btn.classList.remove('loading'); btn.textContent = '拉取';
+                }
+            };
+
+            // 测试连接
+            window.testConnection = async () => {
+                const key   = document.getElementById('cfgApiKey').value.trim();
+                const base  = (document.getElementById('cfgBaseUrl').value.trim() || 'https://api.anthropic.com').replace(/\/$/, '');
+                const model = document.getElementById('cfgModelSelect').value || 'claude-haiku-4-5-20251001';
+                if(!key) { alert('请先填写 API Key'); return; }
+                setConnIndicator('testing', '测试中…');
+                try {
+                    let resp;
+                    if(isAnthropicBase(base)) {
+                        resp = await fetch(`${base}/v1/messages`, {
+                            method: 'POST',
+                            headers: { 'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true' },
+                            body: JSON.stringify({ model, max_tokens:10, messages:[{role:'user',content:'hi'}] })
+                        });
+                    } else {
+                        resp = await fetch(`${base}/v1/chat/completions`, {
+                            method: 'POST',
+                            headers: { 'Content-Type':'application/json','Authorization':`Bearer ${key}` },
+                            body: JSON.stringify({ model, max_tokens:10, messages:[{role:'user',content:'hi'}] })
+                        });
+                    }
+                    const d = await resp.json();
+                    if(d.error) throw new Error(d.error.message);
+                    setConnIndicator('green', '连接正常 ✓');
+                } catch(e) {
+                    setConnIndicator('red', e.message.slice(0, 22));
+                }
+            };
+
+            function setConnIndicator(state, text) {
+                const dot = document.getElementById('connIndicator');
+                const txt = document.getElementById('connStatusText');
+                if(!dot || !txt) return;
+                dot.className = 'conn-indicator' + (state !== 'idle' ? ' ' + state : '');
+                txt.textContent = text;
+            }
+
+            function renderApiPresets() {
+                const list = document.getElementById('apiPresetList');
+                const presets = apiCfg.apiPresets || [];
+                if(presets.length === 0) { list.innerHTML = ''; return; }
+                list.innerHTML = presets.map((p, i) => `
+                    <div class="preset-row" id="aprow-${i}"
+                        onmousedown="startApiPresetLong(${i})" onmouseup="cancelApiPresetLong()" onmouseleave="cancelApiPresetLong()"
+                        ontouchstart="startApiPresetLong(${i})" ontouchend="cancelApiPresetLong()" ontouchmove="cancelApiPresetLong()">
+                        <span class="preset-name">${p.name}</span>
+                        <span class="preset-del" id="apdel-${i}" onclick="deleteApiPreset(event,${i})">✕</span>
+                        <span style="font-size:11px;cursor:pointer;opacity:0.4;padding:2px 6px;" onclick="applyApiPreset(${i})">应用</span>
+                    </div>
+                `).join('');
+            }
+
+            window.startApiPresetLong = (i) => {
+                window._apLongTimer = setTimeout(() => {
+                    const del = document.getElementById(`apdel-${i}`);
+                    if(del) del.classList.add('long-show');
+                }, 600);
+            };
+            window.cancelApiPresetLong = () => clearTimeout(window._apLongTimer);
+
+            window.applyApiPreset = (i) => {
+                const p = (apiCfg.apiPresets || [])[i];
+                if(!p) return;
+                apiCfg.apiKey  = p.apiKey  || '';
+                apiCfg.baseUrl = p.baseUrl || '';
+                apiCfg.model   = p.model   || '';
+                apiCfg.persona = p.persona || '';
+                localStorage.setItem('ocean_api', JSON.stringify(apiCfg));
+                loadApiConfigUI();
+            };
+
+            window.deleteApiPreset = (e, i) => {
+                e.stopPropagation();
+                if(!confirm(`删除配置预设「${apiCfg.apiPresets[i].name}」？`)) return;
+                apiCfg.apiPresets.splice(i, 1);
+                localStorage.setItem('ocean_api', JSON.stringify(apiCfg));
+                renderApiPresets();
+            };
+
+            window.saveApiPreset = () => {
+                saveApiConfig();
+                const name = prompt('给这组配置起个名字：');
+                if(!name) return;
+                if(!apiCfg.apiPresets) apiCfg.apiPresets = [];
+                apiCfg.apiPresets.push({ name, apiKey: apiCfg.apiKey, baseUrl: apiCfg.baseUrl, model: apiCfg.model, persona: apiCfg.persona });
+                localStorage.setItem('ocean_api', JSON.stringify(apiCfg));
+                renderApiPresets();
+            };
+            function renderSideCats() {
+                const list = document.getElementById('sideMenuCatList');
+                const filterable = data.cats.filter(c => c !== '全部');
+                list.innerHTML = filterable.map(c => {
+                    const items = data.games.filter(g => g.cat === c);
+                    const isActive = data.currentCat === c;
+                    const canDel = c !== '默认';
+                    const subHtml = items.length > 0
+                        ? items.map(g => `<div class="sub-item" onclick="previewGame('${g.id||g.name}'); closeSideMenu();">${g.name}</div>`).join('')
+                        : '';
+                    return `
+                        <div class="cat-item ${isActive ? 'active-cat' : ''}" id="scat-${CSS.escape(c)}"
+                            onclick="setCat('${c}'); renderSideCats(); closeSideMenu();"
+                            ${canDel ? `onmousedown="startSCatLong(this)" onmouseup="cancelSCatLong()" onmouseleave="cancelSCatLong()" ontouchstart="startSCatLong(this)" ontouchend="cancelSCatLong()" ontouchmove="cancelSCatLong()"` : ''}>
+                            <span class="cat-name">${c}</span>
+                            <span style="font-size:11px; opacity:0.3; margin-right:2px;">${items.length}</span>
+                            ${canDel ? `<span class="cat-side-del" onclick="deleteSideCat(event,'${c}')">✕</span>` : ''}
+                        </div>
+                        ${subHtml}
+                    `;
+                }).join('');
+            }
+
+            window.startSCatLong = (el) => {
+                window._scatTimer = setTimeout(() => {
+                    const del = el.querySelector('.cat-side-del');
+                    if(del) del.classList.add('show');
+                }, 600);
+            };
+            window.cancelSCatLong = () => clearTimeout(window._scatTimer);
+            window.deleteSideCat = (e, c) => {
+                e.stopPropagation();
+                if(!confirm(`删除分类「${c}」？该分类下的内容将归入「默认」。`)) return;
+                data.games.forEach(g => { if(g.cat === c) g.cat = '默认'; });
+                data.cats = data.cats.filter(x => x !== c);
+                if(data.currentCat === c) data.currentCat = '全部';
+                save(); renderSideCats();
+            };
+
+            window.addCatInline = () => {
+                const name = prompt("输入新分类名称：");
+                if(name && !data.cats.includes(name)) { data.cats.push(name); save(); renderSideMenu(); }
+            };
+
+            window.closeSideMenu = () => {
+                menu.classList.remove('open');
+                menuOverlay.classList.remove('show');
+            };
+
+            // --- 分类管理（兼容旧代码） ---
+            window.showCatModal = window.addCatInline;
+
+            // --- 分类页签（含长按删除） ---
+            let catDeleteMode = false;
+            let longPressTimer = null;
+
+            function renderCats() {
+                catBar.innerHTML = data.cats.map(c => {
+                    const isDeletable = catDeleteMode && c !== '全部' && c !== '默认';
+                    return `<div class="category-tab ${data.currentCat === c ? 'active' : ''} ${isDeletable ? 'deletable' : ''}" data-cat="${c}" onclick="handleCatClick('${c}')">
+                        ${c}${isDeletable ? `<span class="cat-del-btn" onclick="deleteCat(event,'${c}')">✕</span>` : ''}
+                    </div>`;
+                }).join('');
+
+                catBar.querySelectorAll('.category-tab').forEach(el => {
+                    const c = el.dataset.cat;
+                    if(c === '全部' || c === '默认') return;
+                    const startLong = () => { longPressTimer = setTimeout(() => { catDeleteMode = true; renderCats(); }, 600); };
+                    const cancelLong = () => clearTimeout(longPressTimer);
+                    el.addEventListener('touchstart', startLong, { passive: true });
+                    el.addEventListener('touchend', cancelLong);
+                    el.addEventListener('touchmove', cancelLong);
+                    el.addEventListener('mousedown', startLong);
+                    el.addEventListener('mouseup', cancelLong);
+                    el.addEventListener('mouseleave', cancelLong);
+                });
+
+                document.getElementById('gameCatSelect').innerHTML = data.cats.filter(c=>c!=="全部").map(c => `<option value="${c}">${c}</option>`).join('');
+            }
+
+            window.handleCatClick = (c) => {
+                if(catDeleteMode) { catDeleteMode = false; renderCats(); return; }
+                data.currentCat = c; save();
+            };
+
+            window.deleteCat = (e, c) => {
+                e.stopPropagation();
+                if(!confirm(`删除分类「${c}」？该分类下的内容将归入「默认」。`)) return;
+                data.games.forEach(g => { if(g.cat === c) g.cat = '默认'; });
+                data.cats = data.cats.filter(x => x !== c);
+                if(data.currentCat === c) data.currentCat = '全部';
+                catDeleteMode = false;
+                save();
+            };
+
+            window.setCat = (c) => { data.currentCat = c; save(); };
+
+            // --- 预设管理 ---
+            function renderPresets() {
+                const list = document.getElementById('presetList');
+                const presets = data.presets || [];
+                if(presets.length === 0) {
+                    list.innerHTML = `<div style="padding: 6px 20px; font-size: 12px; opacity: 0.3;">暂无预设</div>`;
+                    return;
+                }
+                list.innerHTML = presets.map((p, i) => `
+                    <div class="preset-row" id="prow-${i}"
+                        onmousedown="startPresetLong(${i})" onmouseup="cancelPresetLong()" onmouseleave="cancelPresetLong()"
+                        ontouchstart="startPresetLong(${i})" ontouchend="cancelPresetLong()" ontouchmove="cancelPresetLong()">
+                        <span class="preset-name">${p.name}</span>
+                        <span class="preset-edit" title="编辑" onclick="editPreset(${i})">✦</span>
+                        <span class="preset-del" id="pdel-${i}" title="删除" onclick="deletePreset(event,${i})">✕</span>
+                        <span style="font-size:11px; cursor:pointer; opacity:0.4; padding: 2px 6px;" onclick="applyPreset(${i})">应用</span>
+                    </div>
+                `).join('');
+            }
+
+            window.startPresetLong = (i) => {
+                window._presetLongTimer = setTimeout(() => {
+                    const del = document.getElementById(`pdel-${i}`);
+                    if(del) del.classList.add('long-show');
+                }, 600);
+            };
+            window.cancelPresetLong = () => clearTimeout(window._presetLongTimer);
+
+            window.saveAsPreset = () => {
+                const css = document.getElementById('customCssInput').value;
+                if(!css.trim()) return alert("请先输入 CSS 代码");
+                const name = prompt("给这个预设起个名字：");
+                if(!name) return;
+                if(!data.presets) data.presets = [];
+                data.presets.push({ name, css });
+                save(); renderPresets();
+            };
+
+            window.editPreset = (i) => {
+                const p = data.presets[i];
+                const name = prompt("修改预设名称：", p.name);
+                if(name === null) return;
+                data.presets[i].name = name || p.name;
+                document.getElementById('customCssInput').value = p.css;
+                save(); renderPresets();
+            };
+
+            window.deletePreset = (e, i) => {
+                if(e && e.stopPropagation) e.stopPropagation();
+                if(confirm(`确定删除预设「${data.presets[i].name}」？`)) {
+                    data.presets.splice(i, 1);
+                    save(); renderPresets();
+                }
+            };
+
+            window.applyPreset = (i) => {
+                const css = data.presets[i].css;
+                document.getElementById('customCssInput').value = css;
+                document.getElementById('user-injected-css').innerHTML = css;
+                data.customUI = css; save();
+                if(css.includes('parchment-petal')) { startPetalRain(); }
+                else { stopPetalRain(); }
+            };
+
+            // --- 记忆管理核心 ---
+            let cardLongPressTimer = null;
+            function renderGames() {
+                const filtered = data.currentCat === "全部" ? data.games : data.games.filter(g => g.cat === data.currentCat);
+                grid.innerHTML = filtered.map((g) => `
+                    <div class="game-card" data-id="${g.id || g.name}">
+                        <div style="flex: 1; pointer-events:none;">
+                            <div style="font-size:10px; opacity:0.5; text-transform: uppercase; letter-spacing: 1px;">${g.cat || '默认'}</div>
+                            <div style="font-weight:500; margin-top: 2px;">${g.name}</div>
+                        </div>
+                        <div style="display:flex; align-items: center;">
+                            <span class="edit-icon" onclick="editGame('${g.id || g.name}')">✦</span>
+                            <button class="play-btn" onclick="previewGame('${g.id || g.name}')">启航</button>
+                        </div>
+                    </div>
+                `).join('');
+
+                // 绑定卡片长按
+                grid.querySelectorAll('.game-card').forEach(card => {
+                    const id = card.dataset.id;
+                    const startLP = () => { cardLongPressTimer = setTimeout(() => showCardActionSheet(id), 550); };
+                    const cancelLP = () => clearTimeout(cardLongPressTimer);
+                    card.addEventListener('touchstart', startLP, { passive: true });
+                    card.addEventListener('touchend', cancelLP);
+                    card.addEventListener('touchmove', cancelLP);
+                    card.addEventListener('mousedown', startLP);
+                    card.addEventListener('mouseup', cancelLP);
+                    card.addEventListener('mouseleave', cancelLP);
+                });
+            }
+
+            // ====== 手势返回系统 ======
+            // 每次打开全屏界面时 pushState，popstate 时关闭界面而不是退出网页
+            let _navStack = []; // 记录当前打开的界面层级
+
+            function navPush(screenName) {
+                history.pushState({ screen: screenName }, '');
+                _navStack.push(screenName);
+            }
+            function navPop() {
+                _navStack.pop();
+            }
+
+            window.addEventListener('popstate', (e) => {
+                const screen = _navStack[_navStack.length - 1];
+                if(!screen) return;
+                if(screen === 'preview') { _closePreviewSilent(); }
+                else if(screen === 'chat') { _closeChatSilent(); }
+                navPop();
+            });
+
+            // 内部静默关闭（不操作 history，因为 popstate 已消费）
+            function _closePreviewSilent() {
+                document.getElementById('previewModal').style.display = 'none';
+                document.getElementById('previewIframe').src = 'about:blank';
+            }
+            function _closeChatSilent() {
+                document.getElementById('chatView').classList.remove('open');
+                document.getElementById('historyDrawer').classList.remove('open');
+                document.getElementById('historyOverlay').classList.remove('show');
+                document.getElementById('chatPlusPopup').classList.remove('show');
+                document.getElementById('chatPlusBtn').classList.remove('rotated');
+            }
+
+            // 预览卡片（全屏）- 已修复：移除不存在的 previewTitle 元素引用
+            window.previewGame = (id) => {
+                const g = data.games.find(x => (x.id || x.name) === id);
+                if(!g) return;
+                const iframe = document.getElementById('previewIframe');
+                const blob = new Blob([g.html], {type: 'text/html'});
+                iframe.src = URL.createObjectURL(blob);
+                document.getElementById('previewModal').style.display = 'flex';
+                navPush('preview');
+            };
+
+            // 关闭预览（按钮点击）
+            window.closePreview = () => {
+                _closePreviewSilent();
+                history.back(); // 消费掉 pushState 的那条记录
+            };
+
+            // 编辑记忆
+            window.editGame = (id) => {
+                const g = data.games.find(x => (x.id || x.name) === id);
+                if(!g) return;
+                editTargetId = id;
+                document.getElementById('modalTitle').innerText = "编辑记忆";
+                document.getElementById('gameNameInput').value = g.name;
+                document.getElementById('gameCatSelect').value = g.cat || "默认";
+                document.getElementById('gameHtmlInput').value = g.html;
+                document.getElementById('addModal').style.display = 'flex';
+            };
+
+            document.getElementById('saveGameBtn').onclick = () => {
+                const name = document.getElementById('gameNameInput').value;
+                const cat = document.getElementById('gameCatSelect').value;
+                const html = document.getElementById('gameHtmlInput').value;
+                
+                if(!name || !html) return alert("请填入完整信息");
+
+                if(editTargetId) {
+                    // 更新现有
+                    const idx = data.games.findIndex(x => (x.id || x.name) === editTargetId);
+                    data.games[idx] = { ...data.games[idx], name, cat, html };
+                } else {
+                    // 新增
+                    data.games.push({ id: Date.now().toString(), name, cat, html });
+                }
+                
+                editTargetId = null;
+                save();
+                closeModals();
+            };
+
+            window.delGame = (id) => { 
+                if(confirm('确定要抹除这段记忆吗？')) { 
+                    data.games = data.games.filter(x => (x.id || x.name) !== id); 
+                    save(); 
+                } 
+            };
+
+            // --- 其他功能 ---
+            window.closeModals = () => {
+                // 只关闭 addModal（编辑/新增弹窗），预览和聊天有独立关闭
+                document.getElementById('addModal').style.display = 'none';
+                editTargetId = null;
+                document.getElementById('modalTitle').innerText = "投放记忆";
+            };
+
+            window.openAddModal = () => {
+                document.getElementById('gameNameInput').value = "";
+                document.getElementById('gameHtmlInput').value = "";
+                document.getElementById('addModal').style.display = 'flex';
+            };
+
+            // + 展开菜单
+            window.closeAddPopup = () => document.getElementById('addPopup').classList.remove('show');
+            document.getElementById('addGameBtn').onclick = (e) => {
+                e.stopPropagation();
+                document.getElementById('addPopup').classList.toggle('show');
+            };
+            document.addEventListener('click', () => closeAddPopup());
+
+            // ====== 底部动作菜单 ======
+            window.showCardActionSheet = (id) => {
+                const g = data.games.find(x => (x.id || x.name) === id);
+                if(!g) return;
+                const group = document.getElementById('actionSheetGroup');
+                group.innerHTML = `
+                    <div class="action-sheet-item" style="font-weight:600; font-size:15px; opacity:0.5; cursor:default;">${g.name}</div>
+                    <div class="action-sheet-item" onclick="closeActionSheet(); openChat('${id}')">
+                        <span>💬</span> 问老婆
+                    </div>
+                    <div class="action-sheet-item" onclick="showExportSheet('${id}')">
+                        <span>📤</span> 导出
+                    </div>
+                    <div class="action-sheet-item danger" onclick="closeActionSheet(); delGame('${id}')">
+                        <span>🗑</span> 删除
+                    </div>
+                `;
+                document.getElementById('actionSheetBg').classList.add('show');
+            };
+
+            window.showExportSheet = (id) => {
+                const group = document.getElementById('actionSheetGroup');
+                group.innerHTML = `
+                    <div class="action-sheet-item" style="font-weight:600; font-size:15px; opacity:0.5; cursor:default;">选择格式</div>
+                    <div class="action-sheet-item" onclick="closeActionSheet(); exportCard('${id}','html')">
+                        <span>🌐</span> HTML 文件
+                    </div>
+                    <div class="action-sheet-item" onclick="closeActionSheet(); exportCard('${id}','txt')">
+                        <span>📄</span> TXT 文件
+                    </div>
+                `;
+            };
+
+            window.closeActionSheet = () => document.getElementById('actionSheetBg').classList.remove('show');
+
+            window.exportCard = (id, fmt) => {
+                const g = data.games.find(x => (x.id || x.name) === id);
+                if(!g) return;
+                const content = fmt === 'html' ? g.html : g.html.replace(/<[^>]*>/g,'');
+                const blob = new Blob([content], {type: fmt==='html' ? 'text/html' : 'text/plain'});
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `${g.name}.${fmt}`;
+                a.click();
+            };
+
+            // ====== 聊天系统 ======
+            let chatSessions = JSON.parse(localStorage.getItem('ocean_chat') || '{}');
+            // chatSessions: { sessionId: { cardId, cardName, messages: [{role,content}] } }
+            let currentSessionId = null;
+            let chatContextCardId = null;
+            let waitingForAI = false;
+
+            function saveChatSessions() { localStorage.setItem('ocean_chat', JSON.stringify(chatSessions)); }
+
+            window.openChat = (cardId) => {
+                const chatView = document.getElementById('chatView');
+                chatContextCardId = cardId;
+
+                if(cardId) {
+                    const existing = Object.keys(chatSessions).find(k => chatSessions[k].cardId === cardId);
+                    if(existing) { currentSessionId = existing; }
+                    else { currentSessionId = 'sess_' + Date.now(); chatSessions[currentSessionId] = { cardId, cardName: data.games.find(x=>(x.id||x.name)===cardId)?.name || cardId, messages: [] }; saveChatSessions(); }
+                } else {
+                    currentSessionId = 'sess_' + Date.now();
+                    chatSessions[currentSessionId] = { cardId: null, cardName: '自由对话', messages: [] };
+                    saveChatSessions();
+                }
+
+                chatView.classList.add('open');
+                renderChatMessages();
+                renderHistoryList();
+                navPush('chat');
+            };
+
+            window.closeChat = () => {
+                _closeChatSilent();
+                history.back();
+            };
+
+            window.toggleHistoryDrawer = () => {
+                const drawer = document.getElementById('historyDrawer');
+                const overlay = document.getElementById('historyOverlay');
+                const isOpen = drawer.classList.toggle('open');
+                overlay.classList.toggle('show', isOpen);
+            };
+
+            // 生成唯一消息ID
+            function generateMsgId() {
+                return 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            }
+
+            function renderChatMessages() {
+                const sess = chatSessions[currentSessionId];
+                const box = document.getElementById('chatMessages');
+                let html = '';
+
+                // 上下文卡片提示
+                if(sess?.cardId) {
+                    const g = data.games.find(x=>(x.id||x.name)===sess.cardId);
+                    if(g) html += `<div class="chat-context-card">🗂 以「${g.name}」为背景</div>`;
+                }
+
+                (sess?.messages || []).forEach((m, index) => {
+                    // 为每条消息生成一个临时ID，如果没有的话
+                    if (!m.id) m.id = generateMsgId();
+                    const roleClass = m.role === 'user' ? 'user' : 'ai';
+                    const avatar = m.role === 'user' ? '🧡' : '✦';
+                    const contentHtml = m.role === 'user' ? escHtml(m.content) : renderMd(m.content);
+                    html += `
+                        <div class="msg-row ${roleClass}" data-msg-id="${m.id}" data-msg-role="${m.role}" data-msg-content="${escapeAttr(m.content)}">
+                            <div class="msg-avatar">${avatar}</div>
+                            <div class="msg-bubble">${contentHtml}</div>
+                        </div>
+                    `;
+                });
+
+                box.innerHTML = html;
+                box.scrollTop = box.scrollHeight;
+
+                // 为所有代码块添加复制按钮
+                box.querySelectorAll('pre').forEach(pre => {
+                    const code = pre.querySelector('code');
+                    if (!code) return;
+                    const btn = document.createElement('button');
+                    btn.className = 'code-copy-btn';
+                    btn.textContent = '复制';
+                    btn.onclick = (e) => {
+                        e.stopPropagation();
+                        navigator.clipboard.writeText(code.textContent).then(() => {
+                            btn.textContent = '已复制';
+                            setTimeout(() => { btn.textContent = '复制'; }, 2000);
+                        });
+                    };
+                    pre.style.position = 'relative';
+                    pre.appendChild(btn);
+                });
+
+                // 为每条消息绑定长按事件
+                box.querySelectorAll('.msg-row').forEach(row => {
+                    const msgId = row.dataset.msgId;
+                    const role = row.dataset.msgRole;
+                    const content = row.dataset.msgContent;
+                    let longPressTimer;
+                    const startLongPress = () => {
+                        longPressTimer = setTimeout(() => {
+                            // 显示操作菜单
+                            const group = document.getElementById('actionSheetGroup');
+                            group.innerHTML = `
+                                <div class="action-sheet-item" onclick="copyMessageContent('${escapeAttr(content)}'); closeActionSheet();">
+                                    <span>📋</span> 复制消息
+                                </div>
+                                <div class="action-sheet-item danger" onclick="deleteMessage('${msgId}'); closeActionSheet();">
+                                    <span>🗑</span> 删除消息
+                                </div>
+                            `;
+                            document.getElementById('actionSheetBg').classList.add('show');
+                        }, 600);
+                    };
+                    const cancelLongPress = () => clearTimeout(longPressTimer);
+                    row.addEventListener('touchstart', startLongPress, { passive: true });
+                    row.addEventListener('touchend', cancelLongPress);
+                    row.addEventListener('touchmove', cancelLongPress);
+                    row.addEventListener('mousedown', startLongPress);
+                    row.addEventListener('mouseup', cancelLongPress);
+                    row.addEventListener('mouseleave', cancelLongPress);
+                });
+            }
+
+            // 复制消息内容
+            window.copyMessageContent = (content) => {
+                navigator.clipboard.writeText(decodeURIComponent(content)).catch(() => alert('复制失败'));
+            };
+
+            // 删除消息
+            window.deleteMessage = (msgId) => {
+                const sess = chatSessions[currentSessionId];
+                if (!sess) return;
+                sess.messages = sess.messages.filter(m => m.id !== msgId);
+                saveChatSessions();
+                renderChatMessages();
+            };
+
+            // 辅助：转义属性值
+            function escapeAttr(str) {
+                return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+
+            function renderHistoryList() {
+                const list = document.getElementById('historyList');
+                const keys = Object.keys(chatSessions).reverse();
+                if(keys.length === 0) { list.innerHTML = '<div style="padding:16px;font-size:12px;opacity:0.3;text-align:center;">暂无记录</div>'; return; }
+                list.innerHTML = keys.map(k => {
+                    const s = chatSessions[k];
+                    const preview = s.messages.length > 0 ? (s.messages[s.messages.length-1].content.slice(0,28)+'…') : '空对话';
+                    return `<div class="history-item ${k === currentSessionId ? 'active-session' : ''}" 
+                        data-sid="${k}"
+                        onclick="switchSession('${k}')"
+                        onmousedown="startHistoryLong('${k}')" onmouseup="cancelHistoryLong()" onmouseleave="cancelHistoryLong()"
+                        ontouchstart="startHistoryLong('${k}')" ontouchend="cancelHistoryLong()" ontouchmove="cancelHistoryLong()">
+                        <div style="font-size:11px;opacity:0.5;margin-bottom:2px;">${s.cardName || '自由对话'}</div>
+                        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${preview}</div>
+                    </div>`;
+                }).join('');
+            }
+
+            let _historyLongTimer = null;
+            window.startHistoryLong = (id) => {
+                _historyLongTimer = setTimeout(() => {
+                    if(confirm(`删除这条对话记录？`)) {
+                        delete chatSessions[id];
+                        if(currentSessionId === id) {
+                            const remaining = Object.keys(chatSessions);
+                            currentSessionId = remaining.length > 0 ? remaining[remaining.length-1] : null;
+                        }
+                        saveChatSessions();
+                        renderHistoryList();
+                        if(currentSessionId) renderChatMessages();
+                        else document.getElementById('chatMessages').innerHTML = '';
+                    }
+                }, 600);
+            };
+            window.cancelHistoryLong = () => clearTimeout(_historyLongTimer);
+
+            window.switchSession = (id) => {
+                currentSessionId = id;
+                chatContextCardId = chatSessions[id]?.cardId || null;
+                renderChatMessages();
+                renderHistoryList();
+                document.getElementById('historyDrawer').classList.remove('open');
+                document.getElementById('historyOverlay').classList.remove('show');
+            };
+
+            window.clearCurrentSession = () => {
+                if(!confirm('清空这段对话？')) return;
+                if(chatSessions[currentSessionId]) chatSessions[currentSessionId].messages = [];
+                saveChatSessions(); renderChatMessages(); renderHistoryList();
+            };
+
+            // 输入框自适应高度
+            window.onChatInput = (el) => {
+                el.style.height = 'auto';
+                el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+                const btn = document.getElementById('chatSendBtn');
+                if(el.value.trim()) { btn.className = 'chat-send-btn user-mode'; btn.textContent = '↑'; }
+                else { btn.className = 'chat-send-btn ai-mode'; btn.textContent = '✦'; }
+            };
+
+            window.onChatKeydown = (e) => {
+                if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSendBtnClick(); }
+            };
+
+            window.onSendBtnClick = () => {
+                const input = document.getElementById('chatInput');
+                const text = input.value.trim();
+                if(text) {
+                    // 发送用户消息
+                    const newMsg = { id: generateMsgId(), role: 'user', content: text };
+                    chatSessions[currentSessionId].messages.push(newMsg);
+                    saveChatSessions();
+                    input.value = ''; input.style.height = 'auto';
+                    const btn = document.getElementById('chatSendBtn');
+                    btn.className = 'chat-send-btn ai-mode'; btn.textContent = '✦';
+                    renderChatMessages();
+                } else if(!waitingForAI) {
+                    // AI回复
+                    requestAIReply();
+                }
+            };
+
+            async function requestAIReply() {
+                if(waitingForAI) return;
+                const sess = chatSessions[currentSessionId];
+                if(!sess || sess.messages.length === 0) return;
+
+                const apiKey  = apiCfg.apiKey  || '';
+                const baseUrl = getApiBase();
+                const model   = apiCfg.model   || 'claude-sonnet-4-20250514';
+                const persona = apiCfg.persona || '';
+
+                if(!apiKey) { alert('请先在控制面板 → AI配置 中填写 API Key'); return; }
+
+                waitingForAI = true;
+                const btn = document.getElementById('chatSendBtn');
+                btn.style.opacity = '0.4'; btn.style.pointerEvents = 'none';
+
+                const box = document.getElementById('chatMessages');
+                const typingEl = document.createElement('div');
+                typingEl.className = 'msg-row ai'; typingEl.id = 'typingBubble';
+                typingEl.innerHTML = `<div class="msg-avatar">✦</div><div class="msg-bubble"><div class="msg-typing"><span></span><span></span><span></span></div></div>`;
+                box.appendChild(typingEl); box.scrollTop = box.scrollHeight;
+
+                const sysText = [
+                    `你是用户的AI助手，运行在一个叫「Oceanic」的个人玩具箱App里。这个App可以存放HTML卡片（小型网页/小游戏），用户可以通过App界面新建、编辑、预览这些卡片。你无法直接操作App，但你可以帮用户生成完整的HTML代码，用户复制后粘贴进去即可。如果用户让你"把某段代码加进卡片"，请直接输出完整的可用HTML文件，不要解释步骤。回复尽量简洁直接，必要时可以用markdown格式。`,
+                    persona.trim() ? `${persona.trim()}` : '',
+                    (() => { if(sess.cardId) { const g = data.games.find(x=>(x.id||x.name)===sess.cardId); if(g) return `以下是用户正在参考的卡片「${g.name}」的完整HTML代码：\n\`\`\`html\n${g.html.slice(0,4000)}\n\`\`\``; } return ''; })()
+                ].filter(Boolean).join('\n\n');
+
+                const messages = sess.messages.map(m => ({ role: m.role, content: m.content }));
+
+                // 自动判断 API 格式：anthropic.com 用 Anthropic 格式，其他用 OpenAI 兼容格式
+                const isAnthropic = isAnthropicBase(baseUrl);
+
+                try {
+                    let reply;
+                    if(isAnthropic) {
+                        // Anthropic 原生格式
+                        const resp = await fetch(`${baseUrl}/v1/messages`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'x-api-key': apiKey,
+                                'anthropic-version': '2023-06-01',
+                                'anthropic-dangerous-direct-browser-access': 'true'
+                            },
+                            body: JSON.stringify({ model, max_tokens: 1000, system: sysText, messages })
+                        });
+                        const d = await resp.json();
+                        reply = d.content?.find(c=>c.type==='text')?.text || d.error?.message || '（老婆好像睡着了…）';
+                    } else {
+                        // OpenAI 兼容格式（DeepSeek / Moonshot / 其他三方）
+                        const resp = await fetch(`${baseUrl}/v1/chat/completions`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${apiKey}`
+                            },
+                            body: JSON.stringify({
+                                model,
+                                max_tokens: 1000,
+                                messages: [
+                                    { role: 'system', content: sysText },
+                                    ...messages
+                                ]
+                            })
+                        });
+                        const d = await resp.json();
+                        reply = d.choices?.[0]?.message?.content || d.error?.message || '（老婆好像睡着了…）';
+                    }
+                    sess.messages.push({ id: generateMsgId(), role: 'assistant', content: reply });
+                    saveChatSessions();
+                } catch(e) {
+                    sess.messages.push({ id: generateMsgId(), role: 'assistant', content: `网络出问题了：${e.message}` });
+                    saveChatSessions();
+                }
+
+                waitingForAI = false;
+                btn.style.opacity = ''; btn.style.pointerEvents = '';
+                renderChatMessages(); renderHistoryList();
+            }
+
+            // + 弹出
+            window.toggleChatPlus = () => {
+                const popup = document.getElementById('chatPlusPopup');
+                const btn = document.getElementById('chatPlusBtn');
+                popup.classList.toggle('show');
+                btn.classList.toggle('rotated');
+            };
+
+            window.triggerFileUpload = () => {
+                document.getElementById('chatFileInput').click();
+                toggleChatPlus();
+            };
+            document.getElementById('chatFileInput').onchange = (e) => {
+                const f = e.target.files[0]; if(!f) return;
+                const r = new FileReader();
+                r.onload = (ev) => {
+                    const content = ev.target.result;
+                    const input = document.getElementById('chatInput');
+                    input.value = (input.value ? input.value + '\n' : '') + `[附件: ${f.name}]\n${content.slice(0,2000)}`;
+                    onChatInput(input);
+                };
+                r.readAsText(f);
+                e.target.value = '';
+            };
+
+            window.openCardPicker = () => {
+                toggleChatPlus();
+                const list = document.getElementById('cardPickerList');
+                list.innerHTML = data.games.map(g => `
+                    <div class="card-picker-item" onclick="selectCardForChat('${g.id||g.name}')">
+                        <span>${g.name}</span>
+                        <span style="font-size:11px;opacity:0.3;">${g.cat||'默认'}</span>
+                    </div>
+                `).join('');
+                document.getElementById('cardPickerOverlay').style.display = 'flex';
+            };
+            window.closeCardPicker = () => document.getElementById('cardPickerOverlay').style.display = 'none';
+            window.selectCardForChat = (cardId) => {
+                closeCardPicker();
+                const g = data.games.find(x=>(x.id||x.name)===cardId);
+                if(!g) return;
+                const input = document.getElementById('chatInput');
+                input.value = (input.value ? input.value + '\n' : '') + `[卡片: ${g.name}]`;
+                // 把这张卡的内容注入当前session背景
+                chatSessions[currentSessionId].cardId = cardId;
+                chatSessions[currentSessionId].cardName = g.name;
+                saveChatSessions(); renderChatMessages();
+                onChatInput(input);
+            };
+
+            function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+
+            // 轻量 markdown 渲染 - 增强版
+            function renderMd(raw) {
+                // 先转义HTML标签，避免注入，但保留代码块内容
+                let s = raw
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                // 代码块：必须优先处理
+                s = s.replace(/```([\w]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+                    lang = lang ? lang : '';
+                    return `<pre><code class="language-${lang}">${code.trim()}</code></pre>`;
+                });
+                // 行内代码
+                s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+                // 标题
+                s = s.replace(/^### (.*$)/gm, '<h3>$1</h3>');
+                s = s.replace(/^## (.*$)/gm, '<h2>$1</h2>');
+                s = s.replace(/^# (.*$)/gm, '<h1>$1</h1>');
+                // 加粗斜体
+                s = s.replace(/\*\*\*(.*?)\*\*\*/g, '<strong><em>$1</em></strong>');
+                s = s.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                s = s.replace(/\*(.*?)\*/g, '<em>$1</em>');
+                // 无序列表
+                s = s.replace(/^\s*[-*]\s+(.*$)/gm, '<li>$1</li>');
+                s = s.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
+                // 有序列表
+                s = s.replace(/^\s*\d+\.\s+(.*$)/gm, '<li>$1</li>');
+                // 分隔线
+                s = s.replace(/^---+$/gm, '<hr>');
+                // 换行
+                s = s.replace(/\n/g, '<br>');
+                // 清理 br 在块级元素附近的多余换行
+                s = s.replace(/<br>(<\/?(?:h[123]|ul|ol|li|pre|hr))/g, '$1')
+                     .replace(/(<\/(?:h[123]|ul|ol|li|pre|hr)>)<br>/g, '$1');
+                return s;
+            }
+
+            window.applyUI = () => {
+                const css = document.getElementById('customCssInput').value;
+                userCss.innerHTML = css;
+                data.customUI = css;
+                save();
+                if(css.includes('parchment-petal')) { startPetalRain(); }
+                else { stopPetalRain(); }
+            };
+
+            window.exportBackup = () => {
+                const fullBackup = {
+                    _version: 'oceanic_v1',
+                    _exported: new Date().toISOString(),
+                    main: data,                                                          // 卡片、分类、美化预设、customUI
+                    api: apiCfg,                                                         // API配置、配置预设
+                    chat: chatSessions                                                   // 聊天记录
+                };
+                const blob = new Blob([JSON.stringify(fullBackup, null, 2)], {type:'application/json'});
+                const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+                a.download = `Oceanic_全备份_${new Date().toLocaleDateString('zh-CN')}.json`;
+                a.click();
+            };
+
+            window.importBackup = () => {
+                const input = document.createElement('input'); input.type='file'; input.accept='.json';
+                input.onchange = (e) => {
+                    const r = new FileReader();
+                    r.onload = (ev) => {
+                        try {
+                            const parsed = JSON.parse(ev.target.result);
+                            if(parsed._version === 'oceanic_v1') {
+                                // 新版全备份
+                                if(parsed.main)  { data = parsed.main; localStorage.setItem('ocean_v6', JSON.stringify(data)); }
+                                if(parsed.api)   { apiCfg = parsed.api; localStorage.setItem('ocean_api', JSON.stringify(apiCfg)); }
+                                if(parsed.chat)  { chatSessions = parsed.chat; localStorage.setItem('ocean_chat', JSON.stringify(chatSessions)); }
+                            } else {
+                                // 兼容旧版（只有 main data）
+                                data = parsed;
+                                localStorage.setItem('ocean_v6', JSON.stringify(data));
+                            }
+                            location.reload();
+                        } catch(err) { alert('备份文件解析失败，请确认格式正确'); }
+                    };
+                    r.readAsText(e.target.files[0]);
+                };
+                input.click();
+            };
+
+            function createStars(count) {
+                const layer = document.getElementById('starsLayer');
+                for(let i=0; i<count; i++) {
+                    const star = document.createElement('div');
+                    star.className = 'star';
+                    let size = Math.random() > 0.8 ? 3 : 1.5;
+                    star.style.width = size+'px'; star.style.height = size+'px';
+                    star.style.left = Math.random()*100+'%'; star.style.top = Math.random()*100+'%';
+                    star.style.setProperty('--x', (Math.random()*50-25)+'px');
+                    star.style.setProperty('--y', (Math.random()*50-25)+'px');
+                    star.style.setProperty('--op', (Math.random()*0.4+0.1));
+                    star.style.setProperty('--d', (Math.random()*4+4)+'s');
+                    layer.appendChild(star);
+                }
+            }
+
+            document.getElementById('dropZone').onclick = () => {
+                const input = document.createElement('input'); input.type='file'; input.accept='.html,.txt';
+                input.onchange=(e)=>{
+                    const f = e.target.files[0]; const r = new FileReader();
+                    r.onload=(ev)=>{ 
+                        document.getElementById('gameNameInput').value=f.name.replace(/\.[^/.]+$/,""); 
+                        document.getElementById('gameHtmlInput').value=ev.target.result; 
+                    };
+                    r.readAsText(f);
+                };
+                input.click();
+            };
+
+            init();
+        })();
+    </script>
+</body>
+</html>
